@@ -6,6 +6,10 @@ from microarch.delivery.core.domain.model.order.order import Order
 from microarch.delivery.core.domain.model.volume.volume import Volume
 
 
+class CourierCapacityError(ValueError):
+    """The courier does not have room for the order."""
+
+
 class Courier:
     def __init__(self, name: str, location: Location) -> None:
         if not isinstance(location, Location) or not isinstance(name, str):
@@ -20,16 +24,19 @@ class Courier:
         self.__max_volume = Volume(20)
         self.__assignments: list[Assignment] = []
 
-    def can_take_new(self, order: Order):
+    def count_distance_to_order(self, order: Order) -> int:
+        return self.__location.distance(order.location)
+
+    def can_take_new(self, order: Order) -> bool:
         total_volume = sum(
             (assignment.volume for assignment in self.__assignments), order.volume
         )
 
         return total_volume <= self.__max_volume
 
-    def assign_order(self, order: Order):
+    def assign_order(self, order: Order) -> None:
         if not self.can_take_new(order):
-            raise ValueError("can't take more orders")
+            raise CourierCapacityError("can't take more orders")
 
         new_assignment = Assignment(order.id, order.volume, order.location)
         self.__assignments.append(new_assignment)

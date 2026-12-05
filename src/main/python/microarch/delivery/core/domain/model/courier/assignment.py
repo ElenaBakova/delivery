@@ -1,5 +1,6 @@
 import uuid
 from enum import Enum
+from typing import Self
 from uuid import UUID
 
 from microarch.delivery.core.domain.model.location.location import Location
@@ -36,6 +37,24 @@ class Assignment:
         self.__location = location
         self.__status: AssignmentStatus = status
 
+    @classmethod
+    def restore(
+        cls,
+        assignment_id: UUID,
+        order_id: UUID,
+        volume: Volume,
+        location: Location,
+        status: AssignmentStatus,
+    ) -> Self:
+        assignment = cls(order_id, volume, location)
+        assignment.__id = assignment_id
+        assignment.__status = status
+        return assignment
+
+    @property
+    def id(self) -> UUID:
+        return self.__id
+
     @property
     def order_id(self):
         return self.__order_id
@@ -47,6 +66,10 @@ class Assignment:
     @property
     def volume(self):
         return self.__volume
+
+    @property
+    def location(self) -> Location:
+        return self.__location
 
     def complete(self, courier_location: Location):
         if not (

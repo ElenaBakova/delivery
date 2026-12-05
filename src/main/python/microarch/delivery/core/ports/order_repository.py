@@ -1,0 +1,21 @@
+from typing import Protocol
+from uuid import UUID
+
+from microarch.delivery.core.domain.model.order.order import Order
+
+
+class OrderRepository(Protocol):
+    def add(self, order: Order) -> None:
+        raise NotImplementedError
+
+    def update(self, order: Order) -> None:
+        raise NotImplementedError
+
+    def get_by_id(self, order_id: UUID) -> Order | None:
+        raise NotImplementedError
+
+    def get_one_created(self) -> Order | None:
+        raise NotImplementedError
+
+    def get_all_assigned(self) -> list[Order]:
+        raise NotImplementedError

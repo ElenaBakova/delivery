@@ -1,3 +1,4 @@
+from typing import Self
 from uuid import UUID
 
 from microarch.delivery.core.domain.model.location.location import Location
@@ -18,6 +19,14 @@ class Order:
         self.__volume = volume
         self.__location = location
         self.__status: OrderStatus = OrderStatus.CREATED
+
+    @classmethod
+    def restore(
+        cls, order_id: UUID, location: Location, volume: Volume, status: OrderStatus
+    ) -> Self:
+        order = cls(order_id, location, volume)
+        order.__status = status
+        return order
 
     @property
     def id(self):

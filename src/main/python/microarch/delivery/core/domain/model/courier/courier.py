@@ -1,4 +1,6 @@
 import uuid
+from collections.abc import Iterable
+from typing import Self
 
 from microarch.delivery.core.domain.model.courier.assignment import Assignment
 from microarch.delivery.core.domain.model.location.location import Location
@@ -23,6 +25,41 @@ class Courier:
         self.__location = location
         self.__max_volume = Volume(20)
         self.__assignments: list[Assignment] = []
+
+    @classmethod
+    def restore(
+        cls,
+        courier_id: uuid.UUID,
+        name: str,
+        location: Location,
+        max_volume: Volume,
+        assignments: Iterable[Assignment],
+    ) -> Self:
+        courier = cls(name, location)
+        courier.__id = courier_id
+        courier.__max_volume = max_volume
+        courier.__assignments = list(assignments)
+        return courier
+
+    @property
+    def id(self) -> uuid.UUID:
+        return self.__id
+
+    @property
+    def name(self) -> str:
+        return self.__name
+
+    @property
+    def location(self) -> Location:
+        return self.__location
+
+    @property
+    def max_volume(self) -> Volume:
+        return self.__max_volume
+
+    @property
+    def assignments(self) -> tuple[Assignment, ...]:
+        return tuple(self.__assignments)
 
     def count_distance_to_order(self, order: Order) -> int:
         return self.__location.distance(order.location)

@@ -43,6 +43,13 @@ class OrderRepositoryImpl(OrderRepository):
         query = select(OrderRow).where(OrderRow.status == OrderStatus.ASSIGNED.value)
         return [self._to_domain(row) for row in self._session.scalars(query)]
 
+    def get_not_completed_orders(self) -> list[Order]:
+        query = select(OrderRow).where(OrderRow.status != OrderStatus.COMPLETED.value)
+        return [self._to_domain(row) for row in self._session.scalars(query)]
+
+    def commit(self) -> None:
+        self._session.commit()
+
     @staticmethod
     def _write_state(row: OrderRow, order: Order) -> None:
         row.x = order.location.x

@@ -33,7 +33,7 @@ class CompleteOrderCommandHandlerImpl(CompleteOrderCommandHandler):
                 )
 
             try:
-                courier.complete_assignment(order)
+                courier.complete_assignment(command.order_id)
             except ValueError as error:
                 return Result.failure(Error.of("order.cannot.complete", str(error)))
 

@@ -43,10 +43,10 @@ def test_move_one_step_allows_completing_assignment():
     courier.assign_order(order)
 
     with pytest.raises(ValueError, match="not in adjacent cell"):
-        courier.complete_assignment(order)
+        courier.complete_assignment(order.id)
 
     courier.move(Location(3, 2))
-    courier.complete_assignment(order)
+    courier.complete_assignment(order.id)
 
 
 def test_move_to_current_location_is_allowed():
@@ -56,7 +56,7 @@ def test_move_to_current_location_is_allowed():
     courier.assign_order(order)
 
     courier.move(location)
-    courier.complete_assignment(order)
+    courier.complete_assignment(order.id)
 
 
 @pytest.mark.parametrize("destination", [Location(3, 3), Location(4, 2)])
@@ -68,7 +68,7 @@ def test_move_more_than_one_step_leaves_location_unchanged(destination: Location
     with pytest.raises(ValueError, match="can't move more than one step"):
         courier.move(destination)
 
-    courier.complete_assignment(order)
+    courier.complete_assignment(order.id)
 
 
 def test_move_rejects_non_location():
@@ -96,10 +96,10 @@ def test_complete_assignment_depends_on_courier_location(
     courier.assign_order(order)
 
     if can_complete:
-        courier.complete_assignment(order)
+        courier.complete_assignment(order.id)
     else:
         with pytest.raises(ValueError, match="not in adjacent cell"):
-            courier.complete_assignment(order)
+            courier.complete_assignment(order.id)
 
     assert courier.can_take_new(next_order) is can_complete
 
@@ -108,10 +108,10 @@ def test_complete_assignment_rejects_unassigned_order():
     location = Location(2, 2)
     courier = Courier("Courier", location)
     courier.assign_order(Order(uuid4(), location, Volume(1)))
-    unassigned_order = Order(uuid4(), location, Volume(1))
+    unassigned_order_id = uuid4()
 
     with pytest.raises(ValueError, match="order is not assigned to that courier"):
-        courier.complete_assignment(unassigned_order)
+        courier.complete_assignment(unassigned_order_id)
 
 
 def test_complete_assignment_rejects_already_completed_order():
@@ -119,16 +119,16 @@ def test_complete_assignment_rejects_already_completed_order():
     courier = Courier("Courier", location)
     order = Order(uuid4(), location, Volume(1))
     courier.assign_order(order)
-    courier.complete_assignment(order)
+    courier.complete_assignment(order.id)
 
     with pytest.raises(ValueError, match="order is not assigned to that courier"):
-        courier.complete_assignment(order)
+        courier.complete_assignment(order.id)
 
 
-def test_complete_assignment_rejects_non_order():
+def test_complete_assignment_rejects_non_uuid():
     courier = Courier("Courier", Location(2, 2))
 
-    with pytest.raises(TypeError, match="order must be an Order"):
+    with pytest.raises(TypeError, match="order_id must be a UUID"):
         courier.complete_assignment(None)  # type: ignore[arg-type]
 
 
@@ -142,7 +142,7 @@ def test_complete_assignment_frees_only_the_completed_orders_capacity():
 
     assert not courier.can_take_new(next_order)
 
-    courier.complete_assignment(order)
+    courier.complete_assignment(order.id)
 
     assert courier.can_take_new(next_order)
     assert not courier.can_take_new(Order(uuid4(), location, Volume(13)))

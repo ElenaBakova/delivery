@@ -19,3 +19,9 @@ class OrderRepository(Protocol):
 
     def get_all_assigned(self) -> list[Order]:
         raise NotImplementedError
+
+    def get_not_completed_orders(self) -> list[Order]:
+        raise NotImplementedError
+
+    def commit(self) -> None:
+        raise NotImplementedError

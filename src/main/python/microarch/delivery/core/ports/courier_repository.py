@@ -16,3 +16,6 @@ class CourierRepository(Protocol):
 
     def get_all(self) -> list[Courier]:
         raise NotImplementedError
+
+    def commit(self) -> None:
+        raise NotImplementedError

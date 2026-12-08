@@ -6,13 +6,15 @@ from microarch.delivery.core.domain.model.courier.courier import (
 from microarch.delivery.core.domain.model.order.order import Order
 from microarch.delivery.core.domain.model.order.order_status import OrderStatus
 
+_ORDER_NOT_CREATED = Error.of(
+    "order.not.created", "Only a created order can be dispatched."
+)
+
 
 class OrderDispatchService:
     def dispatch(self, order: Order, couriers: list[Courier]) -> Result[Courier, Error]:
         if order.status is not OrderStatus.CREATED:
-            return Result.failure(
-                Error.of("order.not.created", "Only a created order can be dispatched.")
-            )
+            return Result.failure(_ORDER_NOT_CREATED)
 
         available_couriers = sorted(
             (courier for courier in couriers if courier.can_take_new(order)),
@@ -23,9 +25,14 @@ class OrderDispatchService:
                 Error.of("courier.unavailable", "No courier has capacity for the order.")
             )
 
-        assigned_courier = available_couriers[0]
+        return self.__assign(order, available_couriers[0])
+
+    def __assign(self, order: Order, courier: Courier) -> Result[Courier, Error]:
+        if order.status is not OrderStatus.CREATED:
+            return Result.failure(_ORDER_NOT_CREATED)
+
         try:
-            assigned_courier.assign_order(order)
+            courier.assign_order(order)
         except CourierCapacityError:
             return Result.failure(
                 Error.of(
@@ -35,4 +42,4 @@ class OrderDispatchService:
             )
 
         order.change_order_status(OrderStatus.ASSIGNED)
-        return Result.success(assigned_courier)
+        return Result.success(courier)

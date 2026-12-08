@@ -78,14 +78,21 @@ class Courier:
         new_assignment = Assignment(order.id, order.volume, order.location)
         self.__assignments.append(new_assignment)
 
-    def _find_assignment(self, order):
-        return next((a for a in self.__assignments if a.order_id == order.id), None)
+    def _find_assignment(self, order_id: uuid.UUID) -> Assignment | None:
+        return next(
+            (
+                assignment
+                for assignment in self.__assignments
+                if assignment.order_id == order_id
+            ),
+            None,
+        )
 
-    def complete_assignment(self, order: Order) -> None:
-        if not isinstance(order, Order):
-            raise TypeError("order must be an Order")
+    def complete_assignment(self, order_id: uuid.UUID) -> None:
+        if not isinstance(order_id, uuid.UUID):
+            raise TypeError("order_id must be a UUID")
 
-        assignment = self._find_assignment(order)
+        assignment = self._find_assignment(order_id)
         if assignment is None:
             raise ValueError("order is not assigned to that courier")
 

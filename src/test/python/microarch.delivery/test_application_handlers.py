@@ -39,6 +39,9 @@ from microarch.delivery.core.application.commands.move_courier_command_handler_i
 from microarch.delivery.core.application.queries.get_all_couriers_query_handler_impl import (
     GetAllCouriersQueryHandlerImpl,
 )
+from microarch.delivery.core.application.queries.get_not_completed_orders_query_handler import (
+    NotCompletedOrder,
+)
 from microarch.delivery.core.application.queries.get_not_completed_orders_query_handler_impl import (
     GetNotCompletedOrdersQueryHandlerImpl,
 )
@@ -126,11 +129,17 @@ def test_dispatch_and_complete_order_update_the_not_completed_orders_query(
     open_uow = partial(open_unit_of_work, postgres_sessions)
     location = Location(2, 2)
     nearest = Courier("Nearest", location)
+    first = Order(uuid4(), location, Volume(5))
+    second = Order(uuid4(), Location(2, 3), Volume(5))
+    expected = [
+        NotCompletedOrder(id=first.id, location=first.location),
+        NotCompletedOrder(id=second.id, location=second.location),
+    ]
     with open_uow() as uow:
         uow.couriers.add(Courier("Farther", Location(8, 8)))
         uow.couriers.add(nearest)
-        uow.orders.add(Order(uuid4(), location, Volume(5)))
-        uow.orders.add(Order(uuid4(), location, Volume(5)))
+        uow.orders.add(first)
+        uow.orders.add(second)
         uow.commit()
 
     dispatch = AssignOrderToCourierCommandHandlerImpl(open_uow, OrderDispatchService())
@@ -138,15 +147,12 @@ def test_dispatch_and_complete_order_update_the_not_completed_orders_query(
 
     with postgres_sessions() as session:
         query = GetNotCompletedOrdersQueryHandlerImpl(OrderRepositoryImpl(session))
-        pending = {order.status: order.id for order in query.handle()}
-        assert set(pending) == {OrderStatus.CREATED, OrderStatus.ASSIGNED}
-        assigned_id = pending[OrderStatus.ASSIGNED]
+        assert set(query.handle()) == set(expected)
 
         courier = CourierRepositoryImpl(session).get_by_id(nearest.id)
         assert courier is not None
-        assert [assignment.order_id for assignment in courier.assignments] == [
-            assigned_id
-        ]
+        assignment, = courier.assignments
+        assigned_id = assignment.order_id
 
     complete = CompleteOrderCommandHandlerImpl(open_uow)
     assert complete.handle(CompleteOrderCommand(assigned_id, nearest.id)).is_success
@@ -154,7 +160,7 @@ def test_dispatch_and_complete_order_update_the_not_completed_orders_query(
     with postgres_sessions() as session:
         orders = OrderRepositoryImpl(session)
         remaining = GetNotCompletedOrdersQueryHandlerImpl(orders).handle()
-        assert [order.id for order in remaining] == [pending[OrderStatus.CREATED]]
+        assert remaining == [order for order in expected if order.id != assigned_id]
         completed = orders.get_by_id(assigned_id)
         assert completed is not None and completed.status is OrderStatus.COMPLETED
         courier = CourierRepositoryImpl(session).get_by_id(nearest.id)

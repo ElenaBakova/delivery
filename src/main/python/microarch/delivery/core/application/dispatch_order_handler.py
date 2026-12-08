@@ -1,17 +1,14 @@
-from collections.abc import Callable
-from contextlib import AbstractContextManager
-
 from libs.errs import Error, Result
 from microarch.delivery.core.domain.services.order_dispatch_service import (
     OrderDispatchService,
 )
-from microarch.delivery.core.ports.unit_of_work import UnitOfWork
+from microarch.delivery.core.ports.unit_of_work import OpenUnitOfWork
 
 
 class DispatchOrderHandler:
     def __init__(
         self,
-        open_unit_of_work: Callable[[], AbstractContextManager[UnitOfWork]],
+        open_unit_of_work: OpenUnitOfWork,
         dispatch_service: OrderDispatchService,
     ) -> None:
         self._open_unit_of_work = open_unit_of_work

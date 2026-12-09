@@ -1,3 +1,5 @@
+from contextlib import nullcontext
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
@@ -8,6 +10,9 @@ from microarch.delivery.adapters.out.postgres.order_repository_impl import (
     OrderRepositoryImpl,
 )
 from microarch.delivery.adapters.out.postgres.unit_of_work import open_unit_of_work
+from microarch.delivery.core.application.commands.assign_order_to_courier_command_handler_impl import (
+    AssignOrderToCourierCommandHandlerImpl,
+)
 from microarch.delivery.core.application.commands.complete_order_command import (
     CompleteOrderCommand,
 )
@@ -31,8 +36,36 @@ from microarch.delivery.core.domain.model.location.location import Location
 from microarch.delivery.core.domain.model.order.order import Order
 from microarch.delivery.core.domain.model.order.order_status import OrderStatus
 from microarch.delivery.core.domain.model.volume.volume import Volume
+from microarch.delivery.core.domain.services.order_dispatch_service import (
+    OrderDispatchService,
+)
+from microarch.delivery.core.ports.courier_repository import CourierRepository
+from microarch.delivery.core.ports.order_repository import OrderRepository
+from microarch.delivery.core.ports.unit_of_work import UnitOfWork
 from microarch.delivery.handler_factory import HandlerFactory
 from sqlalchemy.orm import Session, sessionmaker
+
+
+def test_assign_order_updates_both_aggregates_and_commits_once() -> None:
+    location = Location(2, 2)
+    order = Order(uuid4(), location, Volume(5))
+    courier = Courier("Courier", location)
+    orders = Mock(spec=OrderRepository)
+    orders.get_one_created.return_value = order
+    couriers = Mock(spec=CourierRepository)
+    couriers.get_all.return_value = [courier]
+    unit_of_work = Mock(spec=UnitOfWork, orders=orders, couriers=couriers)
+    handler = AssignOrderToCourierCommandHandlerImpl(
+        lambda: nullcontext(unit_of_work), OrderDispatchService()
+    )
+
+    assert handler.handle().is_success
+
+    assert order.status is OrderStatus.ASSIGNED
+    assert [assignment.order_id for assignment in courier.assignments] == [order.id]
+    orders.update.assert_called_once_with(order)
+    couriers.update.assert_called_once_with(courier)
+    unit_of_work.commit.assert_called_once_with()
 
 
 def test_create_order_commits_and_rejects_duplicate(

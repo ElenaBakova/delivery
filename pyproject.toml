@@ -23,6 +23,10 @@ dependencies = [
 delivery = "microarch.delivery.delivery_application:main"
 
 [project.optional-dependencies]
+test = [
+    "pytest",
+    "httpx>=0.27,<1",
+]
 typing = [
     "mypy>=1.15,<2",
     "types-PyYAML",

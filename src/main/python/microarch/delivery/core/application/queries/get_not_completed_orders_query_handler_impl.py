@@ -12,6 +12,10 @@ class GetNotCompletedOrdersQueryHandlerImpl(GetNotCompletedOrdersQueryHandler):
 
     def handle(self) -> list[NotCompletedOrder]:
         return [
-            NotCompletedOrder(id=order.id, location=order.location)
+            NotCompletedOrder(
+                id=order.id,
+                x=order.location.x,
+                y=order.location.y,
+            )
             for order in self._orders.get_not_completed_orders()
         ]

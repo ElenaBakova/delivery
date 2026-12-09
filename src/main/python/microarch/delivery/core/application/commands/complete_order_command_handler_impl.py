@@ -27,9 +27,7 @@ class CompleteOrderCommandHandlerImpl(CompleteOrderCommandHandler):
             courier = unit_of_work.couriers.get_by_id(command.courier_id)
             if courier is None:
                 return Result.failure(
-                    GeneralErrors.not_found(
-                        "Courier assigned to order", command.order_id
-                    )
+                    GeneralErrors.not_found("Courier", command.courier_id)
                 )
 
             try:

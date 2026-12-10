@@ -14,17 +14,18 @@ class DispatchOrderHandler:
         self._open_unit_of_work = open_unit_of_work
         self._dispatch_service = dispatch_service
 
-    def handle(self) -> Result[None, Error]:
-        with self._open_unit_of_work() as unit_of_work:
-            order = unit_of_work.orders.get_one_created()
+    async def handle(self) -> Result[None, Error]:
+        async with self._open_unit_of_work() as unit_of_work:
+            order = await unit_of_work.orders.get_one_created()
             if order is None:
                 return Result.success()
 
-            result = self._dispatch_service.dispatch(order, unit_of_work.couriers.get_all())
+            couriers = await unit_of_work.couriers.get_all()
+            result = self._dispatch_service.dispatch(order, couriers)
             if result.is_failure:
                 return Result.failure(result.error)
 
-            unit_of_work.orders.update(order)
-            unit_of_work.couriers.update(result.value)
-            unit_of_work.commit()
+            await unit_of_work.orders.update(order)
+            await unit_of_work.couriers.update(result.value)
+            await unit_of_work.commit()
             return Result.success()

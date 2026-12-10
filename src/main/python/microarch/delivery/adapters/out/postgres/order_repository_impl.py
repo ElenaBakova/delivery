@@ -6,13 +6,13 @@ from microarch.delivery.core.domain.model.order.order_status import OrderStatus
 from microarch.delivery.core.domain.model.volume.volume import Volume
 from microarch.delivery.core.ports.order_repository import OrderRepository
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import OrderRow
 
 
 class OrderRepositoryImpl(OrderRepository):
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
     def add(self, order: Order) -> None:
@@ -20,35 +20,37 @@ class OrderRepositoryImpl(OrderRepository):
         self._write_state(row, order)
         self._session.add(row)
 
-    def update(self, order: Order) -> None:
-        row = self._session.get(OrderRow, order.id)
+    async def update(self, order: Order) -> None:
+        row = await self._session.get(OrderRow, order.id)
         if row is None:
             raise LookupError(f"Order {order.id} not found")
         self._write_state(row, order)
 
-    def get_by_id(self, order_id: UUID) -> Order | None:
-        row = self._session.get(OrderRow, order_id)
+    async def get_by_id(self, order_id: UUID) -> Order | None:
+        row = await self._session.get(OrderRow, order_id)
         return self._to_domain(row) if row is not None else None
 
-    def get_one_created(self) -> Order | None:
+    async def get_one_created(self) -> Order | None:
         query = (
             select(OrderRow)
             .where(OrderRow.status == OrderStatus.CREATED.value)
             .limit(1)
         )
-        row = self._session.scalars(query).first()
+        row = (await self._session.scalars(query)).first()
         return self._to_domain(row) if row is not None else None
 
-    def get_all_assigned(self) -> list[Order]:
+    async def get_all_assigned(self) -> list[Order]:
         query = select(OrderRow).where(OrderRow.status == OrderStatus.ASSIGNED.value)
-        return [self._to_domain(row) for row in self._session.scalars(query)]
+        rows = await self._session.scalars(query)
+        return [self._to_domain(row) for row in rows]
 
-    def get_not_completed_orders(self) -> list[Order]:
+    async def get_not_completed_orders(self) -> list[Order]:
         query = select(OrderRow).where(OrderRow.status != OrderStatus.COMPLETED.value)
-        return [self._to_domain(row) for row in self._session.scalars(query)]
+        rows = await self._session.scalars(query)
+        return [self._to_domain(row) for row in rows]
 
-    def commit(self) -> None:
-        self._session.commit()
+    async def commit(self) -> None:
+        await self._session.commit()
 
     @staticmethod
     def _write_state(row: OrderRow, order: Order) -> None:

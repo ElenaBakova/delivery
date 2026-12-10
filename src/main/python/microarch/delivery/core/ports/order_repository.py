@@ -8,20 +8,20 @@ class OrderRepository(Protocol):
     def add(self, order: Order) -> None:
         raise NotImplementedError
 
-    def update(self, order: Order) -> None:
+    async def update(self, order: Order) -> None:
         raise NotImplementedError
 
-    def get_by_id(self, order_id: UUID) -> Order | None:
+    async def get_by_id(self, order_id: UUID) -> Order | None:
         raise NotImplementedError
 
-    def get_one_created(self) -> Order | None:
+    async def get_one_created(self) -> Order | None:
         raise NotImplementedError
 
-    def get_all_assigned(self) -> list[Order]:
+    async def get_all_assigned(self) -> list[Order]:
         raise NotImplementedError
 
-    def get_not_completed_orders(self) -> list[Order]:
+    async def get_not_completed_orders(self) -> list[Order]:
         raise NotImplementedError
 
-    def commit(self) -> None:
+    async def commit(self) -> None:
         raise NotImplementedError

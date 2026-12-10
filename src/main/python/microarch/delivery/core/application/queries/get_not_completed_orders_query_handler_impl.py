@@ -10,12 +10,13 @@ class GetNotCompletedOrdersQueryHandlerImpl(GetNotCompletedOrdersQueryHandler):
     def __init__(self, orders: OrderRepository) -> None:
         self._orders = orders
 
-    def handle(self) -> list[NotCompletedOrder]:
+    async def handle(self) -> list[NotCompletedOrder]:
+        orders = await self._orders.get_not_completed_orders()
         return [
             NotCompletedOrder(
                 id=order.id,
                 x=order.location.x,
                 y=order.location.y,
             )
-            for order in self._orders.get_not_completed_orders()
+            for order in orders
         ]

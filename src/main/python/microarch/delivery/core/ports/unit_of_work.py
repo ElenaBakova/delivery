@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from contextlib import AbstractContextManager
+from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 
 from .courier_repository import CourierRepository
@@ -13,7 +13,7 @@ class UnitOfWork(Protocol):
     @property
     def couriers(self) -> CourierRepository: ...
 
-    def commit(self) -> None: ...
+    async def commit(self) -> None: ...
 
 
-OpenUnitOfWork = Callable[[], AbstractContextManager[UnitOfWork]]
+OpenUnitOfWork = Callable[[], AbstractAsyncContextManager[UnitOfWork]]

@@ -1,8 +1,8 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from functools import partial
 from typing import Generic, ParamSpec, TypeVar
 
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from .adapters.out.postgres.courier_repository_impl import CourierRepositoryImpl
 from .adapters.out.postgres.order_repository_impl import OrderRepositoryImpl
@@ -59,19 +59,21 @@ Response = TypeVar("Response")
 class _SessionHandler(Generic[Parameters, Response]):
     def __init__(
         self,
-        session_factory: sessionmaker[Session],
-        bind: Callable[[Session], Callable[Parameters, Response]],
+        session_factory: async_sessionmaker[AsyncSession],
+        bind: Callable[[AsyncSession], Callable[Parameters, Awaitable[Response]]],
     ) -> None:
         self._session_factory = session_factory
         self._bind = bind
 
-    def handle(self, *args: Parameters.args, **kwargs: Parameters.kwargs) -> Response:
-        with self._session_factory() as session:
-            return self._bind(session)(*args, **kwargs)
+    async def handle(
+        self, *args: Parameters.args, **kwargs: Parameters.kwargs
+    ) -> Response:
+        async with self._session_factory() as session:
+            return await self._bind(session)(*args, **kwargs)
 
 
 class HandlerFactory:
-    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
         self._open_unit_of_work = partial(open_unit_of_work, session_factory)
         self._dispatch_service = OrderDispatchService()

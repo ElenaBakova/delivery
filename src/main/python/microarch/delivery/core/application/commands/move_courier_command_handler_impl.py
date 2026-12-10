@@ -9,8 +9,8 @@ class MoveCourierCommandHandlerImpl(MoveCourierCommandHandler):
     def __init__(self, couriers: CourierRepository) -> None:
         self._couriers = couriers
 
-    def handle(self, command: MoveCourierCommand) -> Result[None, Error]:
-        courier = self._couriers.get_by_id(command.courier_id)
+    async def handle(self, command: MoveCourierCommand) -> Result[None, Error]:
+        courier = await self._couriers.get_by_id(command.courier_id)
         if courier is None:
             return Result.failure(GeneralErrors.not_found("Courier", command.courier_id))
 
@@ -19,6 +19,6 @@ class MoveCourierCommandHandlerImpl(MoveCourierCommandHandler):
         except ValueError as error:
             return Result.failure(Error.of("courier.cannot.move", str(error)))
 
-        self._couriers.update(courier)
-        self._couriers.commit()
+        await self._couriers.update(courier)
+        await self._couriers.commit()
         return Result.success()

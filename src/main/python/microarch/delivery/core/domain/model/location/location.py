@@ -1,3 +1,4 @@
+import random
 from dataclasses import dataclass
 
 from typing_extensions import Self
@@ -24,6 +25,13 @@ class Location:
     def __post_init__(self):
         for name, value in (("X", self.x), ("Y", self.y)):
             self._is_valid_coordinate(value, name)
+
+    @classmethod
+    def random(cls) -> Self:
+        return cls(
+            x=random.randint(MIN_LOCATION, MAX_LOCATION),
+            y=random.randint(MIN_LOCATION, MAX_LOCATION),
+        )
 
     def distance(self, destination: Self):
         return abs(self.x - destination.x) + abs(self.y - destination.y)

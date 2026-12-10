@@ -1,8 +1,4 @@
-
 from uuid import UUID
-
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from microarch.delivery.core.domain.model.courier.assignment import (
     Assignment,
@@ -12,6 +8,8 @@ from microarch.delivery.core.domain.model.courier.courier import Courier
 from microarch.delivery.core.domain.model.location.location import Location
 from microarch.delivery.core.domain.model.volume.volume import Volume
 from microarch.delivery.core.ports.courier_repository import CourierRepository
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from .models import AssignmentRow, CourierRow
 
@@ -36,7 +34,12 @@ class CourierRepositoryImpl(CourierRepository):
         return self._to_domain(row) if row is not None else None
 
     def get_all(self) -> list[Courier]:
-        return [self._to_domain(row) for row in self._session.scalars(select(CourierRow))]
+        return [
+            self._to_domain(row) for row in self._session.scalars(select(CourierRow))
+        ]
+
+    def commit(self) -> None:
+        self._session.commit()
 
     @staticmethod
     def _write_state(row: CourierRow, courier: Courier) -> None:

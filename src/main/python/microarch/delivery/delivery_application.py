@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import uvicorn
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -31,9 +32,19 @@ exception_handler = GlobalExceptionHandler()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    scheduler = AsyncIOScheduler()
+    scheduler.add_job(
+        app.state.dispatch_order.handle,
+        "interval",
+        seconds=1,
+        max_instances=1,
+    )
+    scheduler.start()
+
     try:
         yield
     finally:
+        scheduler.shutdown(wait=True)
         await engine.dispose()
 
 

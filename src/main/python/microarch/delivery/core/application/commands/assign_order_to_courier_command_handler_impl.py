@@ -16,5 +16,5 @@ class AssignOrderToCourierCommandHandlerImpl(AssignOrderToCourierCommandHandler)
     ) -> None:
         self._dispatch_order = DispatchOrderHandler(open_unit_of_work, dispatch_service)
 
-    def handle(self) -> Result[None, Error]:
-        return self._dispatch_order.handle()
+    async def handle(self) -> Result[None, Error]:
+        return await self._dispatch_order.handle()

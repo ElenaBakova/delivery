@@ -9,13 +9,13 @@ from microarch.delivery.core.domain.model.location.location import Location
 from microarch.delivery.core.domain.model.volume.volume import Volume
 from microarch.delivery.core.ports.courier_repository import CourierRepository
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import AssignmentRow, CourierRow
 
 
 class CourierRepositoryImpl(CourierRepository):
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
     def add(self, courier: Courier) -> None:
@@ -23,23 +23,22 @@ class CourierRepositoryImpl(CourierRepository):
         self._write_state(row, courier)
         self._session.add(row)
 
-    def update(self, courier: Courier) -> None:
-        row = self._session.get(CourierRow, courier.id)
+    async def update(self, courier: Courier) -> None:
+        row = await self._session.get(CourierRow, courier.id)
         if row is None:
             raise LookupError(f"Courier {courier.id} not found")
         self._write_state(row, courier)
 
-    def get_by_id(self, courier_id: UUID) -> Courier | None:
-        row = self._session.get(CourierRow, courier_id)
+    async def get_by_id(self, courier_id: UUID) -> Courier | None:
+        row = await self._session.get(CourierRow, courier_id)
         return self._to_domain(row) if row is not None else None
 
-    def get_all(self) -> list[Courier]:
-        return [
-            self._to_domain(row) for row in self._session.scalars(select(CourierRow))
-        ]
+    async def get_all(self) -> list[Courier]:
+        rows = await self._session.scalars(select(CourierRow))
+        return [self._to_domain(row) for row in rows]
 
-    def commit(self) -> None:
-        self._session.commit()
+    async def commit(self) -> None:
+        await self._session.commit()
 
     @staticmethod
     def _write_state(row: CourierRow, courier: Courier) -> None:

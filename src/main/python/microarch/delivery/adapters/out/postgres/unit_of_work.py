@@ -1,7 +1,7 @@
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from microarch.delivery.core.ports.unit_of_work import UnitOfWork
 
@@ -10,16 +10,18 @@ from .order_repository_impl import OrderRepositoryImpl
 
 
 class SqlAlchemyUnitOfWork:
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: AsyncSession) -> None:
         self._session = session
         self.orders = OrderRepositoryImpl(session)
         self.couriers = CourierRepositoryImpl(session)
 
-    def commit(self) -> None:
-        self._session.commit()
+    async def commit(self) -> None:
+        await self._session.commit()
 
 
-@contextmanager
-def open_unit_of_work(session_factory: sessionmaker[Session]) -> Iterator[UnitOfWork]:
-    with session_factory() as session:
+@asynccontextmanager
+async def open_unit_of_work(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> AsyncIterator[UnitOfWork]:
+    async with session_factory() as session:
         yield SqlAlchemyUnitOfWork(session)

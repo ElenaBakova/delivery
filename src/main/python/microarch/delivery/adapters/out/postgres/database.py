@@ -1,12 +1,14 @@
+import asyncio
 import os
 from collections.abc import Mapping
 
-from sqlalchemy import URL, Engine, create_engine
+from sqlalchemy import URL
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from .models import Base
 
 
-def create_postgres_engine(config: Mapping[str, str | int]) -> Engine:
+def create_postgres_engine(config: Mapping[str, str | int]) -> AsyncEngine:
     url = URL.create(
         "postgresql+psycopg",
         username=str(config["username"]),
@@ -16,14 +18,19 @@ def create_postgres_engine(config: Mapping[str, str | int]) -> Engine:
         database=str(config["name"]),
         query={"sslmode": str(config["sslmode"])},
     )
-    return create_engine(url, isolation_level="SERIALIZABLE")
+    return create_async_engine(url, isolation_level="SERIALIZABLE")
 
 
-if __name__ == "__main__":
+async def _create_tables() -> None:
     from microarch.delivery.application_properties import load_configuration
 
     engine = create_postgres_engine(load_configuration()["database"])
     try:
-        Base.metadata.create_all(engine)
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
     finally:
-        engine.dispose()
+        await engine.dispose()
+
+
+if __name__ == "__main__":
+    asyncio.run(_create_tables())

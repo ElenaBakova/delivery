@@ -10,7 +10,8 @@ class GetAllCouriersQueryHandlerImpl(GetAllCouriersQueryHandler):
     def __init__(self, couriers: CourierRepository) -> None:
         self._couriers = couriers
 
-    def handle(self) -> list[CourierSummary]:
+    async def handle(self) -> list[CourierSummary]:
+        couriers = await self._couriers.get_all()
         return [
             CourierSummary(
                 id=courier.id,
@@ -18,5 +19,5 @@ class GetAllCouriersQueryHandlerImpl(GetAllCouriersQueryHandler):
                 x=courier.location.x,
                 y=courier.location.y,
             )
-            for courier in self._couriers.get_all()
+            for courier in couriers
         ]

@@ -8,14 +8,14 @@ class CourierRepository(Protocol):
     def add(self, courier: Courier) -> None:
         raise NotImplementedError
 
-    def update(self, courier: Courier) -> None:
+    async def update(self, courier: Courier) -> None:
         raise NotImplementedError
 
-    def get_by_id(self, courier_id: UUID) -> Courier | None:
+    async def get_by_id(self, courier_id: UUID) -> Courier | None:
         raise NotImplementedError
 
-    def get_all(self) -> list[Courier]:
+    async def get_all(self) -> list[Courier]:
         raise NotImplementedError
 
-    def commit(self) -> None:
+    async def commit(self) -> None:
         raise NotImplementedError

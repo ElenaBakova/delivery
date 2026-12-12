@@ -1,8 +1,12 @@
+import os
 from contextlib import nullcontext
 from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
+from grpc import aio
+from libs.errs import Error, Result
+from microarch.delivery.adapters.out.grpc.geo_client_impl import GeoClientImpl
 from microarch.delivery.adapters.out.postgres.courier_repository_impl import (
     CourierRepositoryImpl,
 )
@@ -10,6 +14,7 @@ from microarch.delivery.adapters.out.postgres.order_repository_impl import (
     OrderRepositoryImpl,
 )
 from microarch.delivery.adapters.out.postgres.unit_of_work import open_unit_of_work
+from microarch.delivery.application_properties import ApplicationProperties
 from microarch.delivery.core.application.commands.assign_order_to_courier_command_handler_impl import (
     AssignOrderToCourierCommandHandlerImpl,
 )
@@ -21,6 +26,9 @@ from microarch.delivery.core.application.commands.create_courier_command import 
 )
 from microarch.delivery.core.application.commands.create_order_command import (
     CreateOrderCommand,
+)
+from microarch.delivery.core.application.commands.create_order_command_handler_impl import (
+    CreateOrderCommandHandlerImpl,
 )
 from microarch.delivery.core.application.commands.move_courier_command import (
     MoveCourierCommand,
@@ -40,6 +48,7 @@ from microarch.delivery.core.domain.services.order_dispatch_service import (
     OrderDispatchService,
 )
 from microarch.delivery.core.ports.courier_repository import CourierRepository
+from microarch.delivery.core.ports.geo_client import GeoClient
 from microarch.delivery.core.ports.order_repository import OrderRepository
 from microarch.delivery.core.ports.unit_of_work import UnitOfWork
 from microarch.delivery.handler_factory import HandlerFactory
@@ -83,7 +92,10 @@ async def test_create_order_commits_and_rejects_duplicate(
         volume=5,
     )
 
-    handler = HandlerFactory(postgres_sessions).create_order()
+    geo = Mock(spec=GeoClient)
+    location = Location(3, 7)
+    geo.get_location.return_value = Result.success(location)
+    handler = HandlerFactory(postgres_sessions).create_order(geo)
     assert (await handler.handle(command)).is_success
 
     async with postgres_sessions() as session:
@@ -91,9 +103,59 @@ async def test_create_order_commits_and_rejects_duplicate(
     assert order is not None
     assert order.status is OrderStatus.CREATED
     assert order.volume == Volume(5)
+    assert order.location == location
     duplicate = await handler.handle(command)
     assert duplicate.is_failure
     assert duplicate.error.code == "order.already.exists"
+    geo.get_location.assert_awaited_once_with(command.street)
+
+
+async def test_create_order_does_not_save_when_geo_fails() -> None:
+    command = CreateOrderCommand(
+        order_id=uuid4(),
+        country="Country",
+        city="City",
+        street="Street",
+        house="1",
+        apartment="2",
+        volume=5,
+    )
+    orders = Mock(spec=OrderRepository)
+    orders.get_by_id.return_value = None
+    geo = Mock(spec=GeoClient)
+    error = Error.of("geo.timeout", "Geo request timed out.")
+    geo.get_location.return_value = Result.failure(error)
+
+    result = await CreateOrderCommandHandlerImpl(orders, geo).handle(command)
+
+    assert result.error == error
+    orders.add.assert_not_called()
+    orders.commit.assert_not_awaited()
+
+
+async def test_create_order_persists_location_from_real_geo(
+    postgres_sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    command = CreateOrderCommand(
+        order_id=uuid4(),
+        country="Россия",
+        city="Москва",
+        street="Тестировочная",
+        house="1",
+        apartment="2",
+        volume=5,
+    )
+    
+    geo = ApplicationProperties.load().grpc.geo_service
+    async with aio.insecure_channel(f"{geo.host}:{geo.port}") as channel:
+        handler = HandlerFactory(postgres_sessions).create_order(GeoClientImpl(channel))
+        result = await handler.handle(command)
+        assert result.is_success, str(result)
+
+    async with postgres_sessions() as session:
+        order = await OrderRepositoryImpl(session).get_by_id(command.order_id)
+        assert order is not None
+        assert order.location == Location(1, 1)
 
 
 async def test_created_couriers_are_returned_by_query(

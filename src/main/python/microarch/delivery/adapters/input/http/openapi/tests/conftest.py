@@ -35,9 +35,9 @@ def use_cases(monkeypatch: pytest.MonkeyPatch, courier_id: UUID, order_id: UUID)
         "get_all_couriers",
         "get_not_completed_orders",
     ):
-        handle = AsyncMock()
-        getattr(use_cases, name).handle = handle
-        monkeypatch.setattr(getattr(app.state, name), "handle", handle)
+        handler = getattr(use_cases, name)
+        handler.handle = AsyncMock()
+        monkeypatch.setattr(app.state, name, handler, raising=False)
 
     use_cases.complete_order.handle.return_value = Result.success()
     use_cases.create_courier.handle.return_value = Result.success(courier_id)

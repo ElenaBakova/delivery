@@ -5,6 +5,7 @@ import uvicorn
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
+from grpc import aio
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from .adapters.input.http.openapi.api import (
@@ -16,6 +17,7 @@ from .adapters.input.http.openapi.api import (
     move_courier_api,
 )
 from .adapters.input.http.openapi.impl.controllers import bind_controller_use_cases
+from .adapters.out.grpc.geo_client_impl import GeoClientImpl
 from .adapters.out.postgres.database import create_postgres_engine
 from .application_properties import ApplicationProperties, load_configuration
 from .config.jackson_config import ApplicationJSONResponse
@@ -31,20 +33,25 @@ exception_handler = GlobalExceptionHandler()
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    scheduler = AsyncIOScheduler()
-    scheduler.add_job(
-        app.state.dispatch_order.handle,
-        "interval",
-        seconds=1,
-        max_instances=1,
-    )
-    scheduler.start()
-
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    geo = properties.grpc.geo_service
     try:
-        yield
+        async with aio.insecure_channel(f"{geo.host}:{geo.port}") as channel:
+            app.state.create_order = handler_factory.create_order(GeoClientImpl(channel))
+
+            scheduler = AsyncIOScheduler()
+            scheduler.add_job(
+                app.state.dispatch_order.handle,
+                "interval",
+                seconds=1,
+                max_instances=1,
+            )
+            scheduler.start()
+            try:
+                yield
+            finally:
+                scheduler.shutdown(wait=True)
     finally:
-        scheduler.shutdown(wait=True)
         await engine.dispose()
 
 
@@ -66,7 +73,6 @@ app.state.dispatch_order = handler_factory.dispatch_order()
 app.state.assign_order_to_courier = handler_factory.assign_order_to_courier()
 app.state.complete_order = handler_factory.complete_order()
 app.state.create_courier = handler_factory.create_courier()
-app.state.create_order = handler_factory.create_order()
 app.state.move_courier = handler_factory.move_courier()
 app.state.get_all_couriers = handler_factory.get_all_couriers()
 app.state.get_not_completed_orders = handler_factory.get_not_completed_orders()

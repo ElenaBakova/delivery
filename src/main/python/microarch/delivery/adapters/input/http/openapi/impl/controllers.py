@@ -55,6 +55,14 @@ from .command_result import check_result
 
 _request_app_state: ContextVar[State] = ContextVar("delivery_http_app_state")
 
+_CREATE_ORDER_GEO_ERROR_STATUS = {
+    "geo.location.invalid": status.HTTP_502_BAD_GATEWAY,
+    "geo.location.missing": status.HTTP_502_BAD_GATEWAY,
+    "geo.rpc.failed": status.HTTP_502_BAD_GATEWAY,
+    "geo.unavailable": status.HTTP_503_SERVICE_UNAVAILABLE,
+    "geo.timeout": status.HTTP_504_GATEWAY_TIMEOUT,
+}
+
 
 async def bind_controller_use_cases(request: Request) -> AsyncIterator[None]:
     """Supply use cases to controllers the generated routes construct without arguments."""
@@ -112,7 +120,12 @@ class CreateOrderController(BaseCreateOrderApi):
         except ValueError as error:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
 
-        check_result(await self._handler.handle(command))
+        result = await self._handler.handle(command)
+        if result.is_failure:
+            geo_status = _CREATE_ORDER_GEO_ERROR_STATUS.get(result.error.code)
+            if geo_status is not None:
+                raise HTTPException(geo_status, detail=result.error.message)
+        check_result(result)
         return CreateOrderResponse(orderId=command.order_id)
 
 

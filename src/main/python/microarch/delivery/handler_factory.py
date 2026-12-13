@@ -51,6 +51,7 @@ from .core.application.queries.get_not_completed_orders_query_handler_impl impor
     GetNotCompletedOrdersQueryHandlerImpl,
 )
 from .core.domain.services.order_dispatch_service import OrderDispatchService
+from .core.ports.geo_client import GeoClient
 
 Parameters = ParamSpec("Parameters")
 Response = TypeVar("Response")
@@ -89,11 +90,11 @@ class HandlerFactory:
     def complete_order(self) -> CompleteOrderCommandHandler:
         return CompleteOrderCommandHandlerImpl(self._open_unit_of_work)
 
-    def create_order(self) -> CreateOrderCommandHandler:
+    def create_order(self, geo_client: GeoClient) -> CreateOrderCommandHandler:
         return _SessionHandler(
             self._session_factory,
             lambda session: CreateOrderCommandHandlerImpl(
-                OrderRepositoryImpl(session)
+                OrderRepositoryImpl(session), geo_client
             ).handle,
         )
 

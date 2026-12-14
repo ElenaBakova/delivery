@@ -44,10 +44,12 @@ class ApplicationProperties:
             default_factory=lambda: ApplicationProperties.Grpc.GeoService()
         )
 
-    @dataclass
+    @dataclass(frozen=True)
     class Kafka:
-        stocks_events_topic: str | None = None
-        baskets_events_topic: str | None = None
+        bootstrap_servers: str = "localhost:9092"
+        consumer_group: str = "delivery-group"
+        auto_offset_reset: str = "earliest"
+        basket_events_topic: str = "basket.events"
 
     grpc: Grpc = field(default_factory=Grpc)
     kafka: Kafka = field(default_factory=Kafka)
@@ -58,7 +60,8 @@ class ApplicationProperties:
             config = load_configuration()
         app = config.get("app", {})
         geo = app.get("grpc", {}).get("geo_service", {})
-        kafka = app.get("kafka", {})
+        kafka = config.get("kafka", {})
+        app_kafka = app.get("kafka", {})
         return cls(
             grpc=cls.Grpc(
                 geo_service=cls.Grpc.GeoService(
@@ -67,7 +70,13 @@ class ApplicationProperties:
                 )
             ),
             kafka=cls.Kafka(
-                stocks_events_topic=kafka.get("stocks_events_topic"),
-                baskets_events_topic=kafka.get("baskets_events_topic"),
+                bootstrap_servers=kafka.get(
+                    "bootstrap_servers", cls.Kafka.bootstrap_servers
+                ),
+                consumer_group=kafka.get("consumer_group", cls.Kafka.consumer_group),
+                auto_offset_reset=kafka.get("auto_offset_reset", cls.Kafka.auto_offset_reset),
+                basket_events_topic=app_kafka.get(
+                    "basket_events_topic", cls.Kafka.basket_events_topic
+                ),
             ),
         )

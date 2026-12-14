@@ -5,6 +5,7 @@ import uvicorn
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from grpc import aio
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -17,6 +18,7 @@ from .adapters.input.http.openapi.api import (
     move_courier_api,
 )
 from .adapters.input.http.openapi.impl.controllers import bind_controller_use_cases
+from .adapters.input.kafka.kafka_consumer import BasketEventsConsumer
 from .adapters.out.grpc.geo_client_impl import GeoClientImpl
 from .adapters.out.postgres.database import create_postgres_engine
 from .application_properties import ApplicationProperties, load_configuration
@@ -37,8 +39,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     geo = properties.grpc.geo_service
     try:
         async with aio.insecure_channel(f"{geo.host}:{geo.port}") as channel:
-            app.state.create_order = handler_factory.create_order(GeoClientImpl(channel))
+            create_order = handler_factory.create_order(GeoClientImpl(channel))
+            app.state.create_order = create_order
 
+            async with BasketEventsConsumer(create_order).running(properties.kafka):
             scheduler = AsyncIOScheduler()
             scheduler.add_job(
                 app.state.dispatch_order.handle,
